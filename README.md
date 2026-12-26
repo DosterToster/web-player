@@ -1,16 +1,69 @@
-# React + Vite
+# Веб-плеєр
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Музичний плеєр для браузера на React. Працює без сервера: уся музика й
+налаштування зберігаються на пристрої.
 
-Currently, two official plugins are available:
+## Можливості
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- відтворення з чергою, повтором і перемішуванням;
+- власні аудіофайли: додаються на сторінці «Моя музика» й лишаються після
+  перезавантаження;
+- плейлисти, якими можна поділитися за посиланням;
+- улюблені пісні, пошук, сторінка виконавця;
+- темна й світла тема;
+- мобільна версія з жестами.
 
-## React Compiler
+### Жести на телефоні
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Де                            | Рух             | Дія                         |
+| ----------------------------- | --------------- | --------------------------- |
+| Обкладинка або назва в плеєрі | вліво / вправо  | наступний / попередній трек |
+| Обкладинка або назва в плеєрі | вниз            | згорнути плеєр              |
+| Мініплеєр                     | вліво / вправо  | наступний / попередній трек |
+| Мініплеєр                     | вгору або дотик | відкрити плеєр              |
 
-## Expanding the ESLint configuration
+## Запуск
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Потрібен [Node.js](https://nodejs.org) 24.
+
+```bash
+npm install
+npm run dev
+```
+
+Відкрийте адресу з термінала, зазвичай http://localhost:5173.
+
+Щоб відкрити плеєр на телефоні в тій самій мережі Wi-Fi, запустіть
+`npm run dev -- --host` і скористайтеся адресою з рядка «Network».
+
+## Команди
+
+| Команда           | Що робить               |
+| ----------------- | ----------------------- |
+| `npm run dev`     | сервер для розробки     |
+| `npm test`        | тести                   |
+| `npm run lint`    | перевірка коду          |
+| `npm run build`   | збірка в папку `dist`   |
+| `npm run preview` | перегляд готової збірки |
+
+## Структура
+
+```
+src/
+  api/          список вбудованих пісень
+  components/   сторінки та елементи інтерфейсу
+  context/      плейлисти
+  hooks/        usePlayer — відтворення й черга, useSwipe — жести
+  storage/      завантажені файли (IndexedDB)
+  utils/        назви файлів, посилання на плейлисти, форми слів
+  navigation.js пункти меню
+tests/          тести (Vitest)
+```
+
+## Де зберігаються дані
+
+- Завантажені треки лежать в IndexedDB цього браузера. Якщо очистити дані
+  сайту, вони зникнуть, тому зберігайте оригінали.
+- Плейлисти, лайки, гучність, тема й остання пісня лежать у localStorage.
+- Посилання на плейлист не містить власних завантажених файлів: вони є лише на
+  вашому пристрої.
