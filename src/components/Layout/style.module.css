@@ -10,12 +10,13 @@
   display: none;
 }
 
-.close_btn {
+.handle {
   display: none;
 }
 
 .content {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
 }
@@ -26,7 +27,7 @@
   }
 
   .content {
-    padding-bottom: 120px;
+    padding-bottom: 190px;
   }
 
   .mobile_bottom {
@@ -47,23 +48,44 @@
     z-index: 200;
     background: var(--bg-tertiary);
     overflow-y: auto;
+    overscroll-behavior: contain;
+    animation: slide_up 0.25s ease-out;
   }
 
-  .close_btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  /* Видно лише смужку, але зона натискання більша */
+  .handle {
+    display: block;
     position: absolute;
-    top: 16px;
-    right: 16px;
-    background: var(--bg-secondary);
+    top: 0;
+    left: calc(50% - 40px);
+    width: 80px;
+    height: 32px;
+    padding: 0;
     border: none;
-    color: var(--text);
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
+    background: transparent;
     cursor: pointer;
-    font-size: 16px;
     z-index: 10;
+  }
+
+  .handle::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto;
+    border-radius: 2px;
+    background: var(--track);
+  }
+}
+
+@keyframes slide_up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile_player {
+    animation: none;
   }
 }

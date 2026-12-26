@@ -1,5 +1,11 @@
 import { Outlet, useLoaderData, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { usePlayer } from '../../hooks/usePlayer.js';
+import {
+  deleteUploadedSong,
+  saveUploadedSongs,
+} from '../../storage/uploads.js';
+import { getAudioDuration, parseFileName } from '../../utils/audioFile.js';
 import Player from '../Player/index.jsx';
 import Sidebar from '../Sidebar/index.jsx';
 import MiniPlayer from '../MiniPlayer/index.jsx';
@@ -10,27 +16,22 @@ import style from './style.module.css';
 export default function Layout() {
   const { songs } = useLoaderData();
   const navigate = useNavigate();
-  const { importFromUrl } = usePlaylists();
+  const { importFromUrl, removeSongFromAllPlaylists } = usePlaylists();
   const [showFullPlayer, setShowFullPlayer] = useState(
     () => typeof window !== 'undefined' && window.innerWidth <= 768
   );
 
-  const [songsState, setSongsState] = useState(() => {
-    const savedLikes = JSON.parse(localStorage.getItem('likedIds') ?? '[]');
-    const data = Array.isArray(songs) ? songs : [];
-    return data.map((s) => ({ ...s, liked: savedLikes.includes(s.id) }));
-  });
+  const sheetRef = useRef(null);
 
-  const [selectedSong, setSelectedSong] = useState(() => {
-    const lastId = localStorage.getItem('lastSongId');
-    const last = songsState.find((s) => s.id === Number(lastId));
-    return last ?? songsState[0] ?? null;
-  });
+  const [library, setLibrary] = useState(() =>
+    Array.isArray(songs) ? songs : []
+  );
+  const [likedIds, setLikedIds] = useState(() => [
+    ...new Set(JSON.parse(localStorage.getItem('likedIds') ?? '[]')),
+  ]);
+  const [isUploading, setIsUploading] = useState(false);
+  const { audioRef, audioProps, currentSong, ...player } = usePlayer(library);
 
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [repeat, setRepeat] = useState(false);
-  const [shuffle, setShuffle] = useState(false);
-  const [shuffledSongs, setShuffledSongs] = useState([]);
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('theme') ?? 'dark';
   });
@@ -44,151 +45,125 @@ export default function Layout() {
     localStorage.setItem('theme', theme);
   }, [theme]);
 
-  const parseFileName = (name) => {
-    const fileName = name.replace(/\.[^/.]+$/, '');
-    const [artist, title] = fileName.split(' - ');
-    return {
-      title: title?.trim() || fileName,
-      artist: artist?.trim() || 'Unknown Artist',
-    };
-  };
-
-  const formatDuration = (seconds) => {
-    const m = Math.floor(seconds / 60);
-    const s = Math.round(seconds % 60)
-      .toString()
-      .padStart(2, '0');
-    return `${m}:${s}`;
-  };
-
-  const getAudioDuration = (src) =>
-    new Promise((resolve) => {
-      const audio = new Audio(src);
-      audio.preload = 'metadata';
-      audio.addEventListener('loadedmetadata', () => {
-        resolve(formatDuration(audio.duration));
-      });
-      audio.addEventListener('error', () => {
-        resolve('0:00');
-      });
-      audio.src = src;
-    });
-
   const handleUploadSongs = async (files) => {
-    const uploaded = await Promise.all(
-      Array.from(files).map(async (file) => {
+    setIsUploading(true);
+    const addedAt = Date.now();
+    const results = await Promise.all(
+      Array.from(files).map(async (file, index) => {
         const audioUrl = URL.createObjectURL(file);
-        const { title, artist } = parseFileName(file.name);
         const duration = await getAudioDuration(audioUrl);
-        return {
-          id: Date.now() + Math.random(),
-          title,
-          artist,
+        if (duration === null) {
+          URL.revokeObjectURL(audioUrl);
+          return { file, song: null };
+        }
+        const song = {
+          id: addedAt + index / 1000, // зберігає порядок вибраних файлів
+          ...parseFileName(file.name),
           duration,
           cover: '/завантаження.png',
           audioUrl,
-          liked: false,
           source: 'upload',
         };
+        return { file, song };
       })
     );
 
-    setSongsState((prev) => [...prev, ...uploaded]);
-    if (uploaded.length > 0) {
-      setSelectedSong(uploaded[0]);
+    const added = results.filter((r) => r.song);
+    const failed = results.filter((r) => !r.song);
+    let saved = true;
+
+    if (added.length > 0) {
+      try {
+        await saveUploadedSongs(added);
+      } catch (error) {
+        console.error(error);
+        saved = false;
+      }
+      const uploaded = added.map((r) => r.song);
+      setLibrary((prev) => [...prev, ...uploaded]);
+      player.selectSong(uploaded[0], [...library, ...uploaded]);
+    }
+    setIsUploading(false);
+
+    if (!saved) {
+      alert(
+        'Не вдалося зберегти треки (можливо, бракує місця). Вони зникнуть після перезавантаження сторінки.'
+      );
+    }
+    if (failed.length > 0) {
+      alert(
+        `Не вдалося відкрити: ${failed.map((r) => r.file.name).join(', ')}`
+      );
     }
   };
 
-  const handleSelectSong = (song) => {
-    setSelectedSong(song);
-    localStorage.setItem('lastSongId', song.id);
-    localStorage.removeItem('currentTime');
+  const handleDeleteUpload = async (song) => {
+    if (!window.confirm(`Видалити "${song.title}" з бібліотеки?`)) return;
+    try {
+      await deleteUploadedSong(song.id);
+    } catch (error) {
+      console.error(error);
+      alert('Не вдалося видалити трек');
+      return;
+    }
+    const remaining = library.filter((s) => s.id !== song.id);
+    setLibrary(remaining);
+    player.removeSong(song.id, remaining);
+    removeSongFromAllPlaylists(song.id);
+    if (likedIds.includes(song.id)) handleLike(song.id);
+    // Звільняємо файл після того, як плеєр перемкнеться на інший трек
+    setTimeout(() => URL.revokeObjectURL(song.audioUrl), 0);
   };
 
   const handleLike = (id) => {
-    setSongsState((prev) =>
-      prev.map((s) => {
-        if (s.id === id) {
-          const updated = { ...s, liked: !s.liked };
-          setSelectedSong(updated);
-          const savedLikes = JSON.parse(
-            localStorage.getItem('likedIds') ?? '[]'
-          );
-          const newLikes = updated.liked
-            ? [...savedLikes, id]
-            : savedLikes.filter((likedId) => likedId !== id);
-          localStorage.setItem('likedIds', JSON.stringify(newLikes));
-          return updated;
-        }
-        return s;
-      })
-    );
+    const updated = likedIds.includes(id)
+      ? likedIds.filter((likedId) => likedId !== id)
+      : [...likedIds, id];
+    setLikedIds(updated);
+    localStorage.setItem('likedIds', JSON.stringify(updated));
   };
 
-  const handleShuffle = () => {
-    if (!shuffle) {
-      const arr = [...songsState].filter((s) => s.id !== selectedSong.id);
-      for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
-      }
-      setShuffledSongs([selectedSong, ...arr]);
-    }
-    setShuffle((prev) => !prev);
-  };
+  if (!currentSong) return <div>Завантаження...</div>;
 
-  const handleNext = () => {
-    const list = shuffle ? shuffledSongs : songsState;
-    const currentIndex = list.findIndex((s) => s.id === selectedSong.id);
-    if (currentIndex === list.length - 1) {
-      if (shuffle) {
-        const arr = [...songsState];
-        for (let i = arr.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [arr[i], arr[j]] = [arr[j], arr[i]];
-        }
-        setShuffledSongs(arr);
-        setSelectedSong(arr[0]);
-      } else {
-        setSelectedSong(songsState[0]);
-      }
-    } else {
-      setSelectedSong(list[currentIndex + 1]);
-    }
-  };
-
-  const handlePrevious = () => {
-    const list = shuffle ? shuffledSongs : songsState;
-    const currentIndex = list.findIndex((s) => s.id === selectedSong.id);
-    if (currentIndex === 0) {
-      setSelectedSong(list[list.length - 1]);
-    } else {
-      setSelectedSong(list[currentIndex - 1]);
-    }
-  };
-
-  if (!selectedSong) return <div>Завантаження...</div>;
+  // Лайк завжди береться з likedIds, а не з копії пісні в плейлисті
+  const withLike = (song) => ({ ...song, liked: likedIds.includes(song.id) });
+  const selectedSong = withLike(currentSong);
 
   const playerProps = {
     songName: selectedSong.title,
     artistName: selectedSong.artist,
     cover: selectedSong.cover,
-    audioUrl: selectedSong.audioUrl,
     liked: selectedSong.liked,
-    onNext: handleNext,
-    onPrev: handlePrevious,
     onLike: () => handleLike(selectedSong.id),
-    repeat,
-    shuffle,
-    onRepeat: () => setRepeat((prev) => !prev),
-    onShuffle: handleShuffle,
-    isPlaying,
-    onPlayingChange: setIsPlaying,
-    onNavigate: navigate,
+    onNext: player.next,
+    onPrev: player.previous,
+    repeat: player.repeat,
+    shuffle: player.shuffle,
+    onRepeat: player.toggleRepeat,
+    onShuffle: player.toggleShuffle,
+    isPlaying: player.isPlaying,
+    onPlayPause: player.togglePlay,
+    volume: player.volume,
+    onVolumeChange: player.changeVolume,
+    onToggleMute: player.toggleMute,
+    timeStore: player.timeStore,
+    onSeek: player.seek,
+    onNavigate: (path) => {
+      setShowFullPlayer(false);
+      navigate(path);
+    },
+  };
+
+  // Плеєр плавно з'їжджає вниз і лише потім закривається
+  const closeFullPlayer = () => {
+    if (sheetRef.current) sheetRef.current.style.translate = '0 100%';
+    setTimeout(() => setShowFullPlayer(false), 200);
   };
 
   return (
     <div className='container app'>
+      <audio ref={audioRef} {...audioProps} />
+
       {/* Десктоп плеєр */}
       <div className={style.desktop_player}>
         <Player {...playerProps} />
@@ -196,25 +171,30 @@ export default function Layout() {
 
       {/* Мобільний повний плеєр */}
       {showFullPlayer && (
-        <div className={style.mobile_player}>
+        <div className={style.mobile_player} ref={sheetRef}>
           <button
-            className={style.close_btn}
-            onClick={() => setShowFullPlayer(false)}
-          >
-            ✕
-          </button>
-          <Player {...playerProps} />
+            className={style.handle}
+            aria-label='Згорнути плеєр'
+            onClick={closeFullPlayer}
+          />
+          <Player
+            {...playerProps}
+            onSwipeDown={closeFullPlayer}
+            sheetRef={sheetRef}
+          />
         </div>
       )}
 
       <div className={style.content}>
         <Outlet
           context={{
-            songs: songsState,
+            songs: library.map(withLike),
             selectedSong,
-            setSelectedSong: handleSelectSong,
+            setSelectedSong: player.selectSong,
             onUploadSongs: handleUploadSongs,
-            isPlaying,
+            onDeleteUpload: handleDeleteUpload,
+            isUploading,
+            isPlaying: player.isPlaying,
             theme,
             setTheme,
           }}
@@ -227,9 +207,10 @@ export default function Layout() {
       <div className={style.mobile_bottom}>
         <MiniPlayer
           song={selectedSong}
-          isPlaying={isPlaying}
-          onPlayPause={() => {}}
-          onNext={handleNext}
+          isPlaying={player.isPlaying}
+          onPlayPause={player.togglePlay}
+          onNext={player.next}
+          onPrev={player.previous}
           onClick={() => setShowFullPlayer(true)}
         />
         <BottomNav />

@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { usePlaylists } from '../../context/PlaylistContext.jsx';
 import { Plus, Share2, Trash2, Pencil, Check, X } from 'lucide-react';
+import { countSongs } from '../../utils/plural.js';
 import style from './style.module.css';
 
 export default function Playlists() {
   const { songs, selectedSong, setSelectedSong } = useOutletContext();
   const {
-    playlists,
+    playlists: savedPlaylists,
     createPlaylist,
     deletePlaylist,
     renamePlaylist,
@@ -15,6 +16,15 @@ export default function Playlists() {
     addSongToPlaylist,
     removeSongFromPlaylist,
   } = usePlaylists();
+
+  // Беремо актуальні дані з бібліотеки: у завантажених треків після
+  // перезавантаження нове посилання на файл, а видалені треки не показуємо
+  const playlists = savedPlaylists.map((playlist) => ({
+    ...playlist,
+    songs: playlist.songs
+      .map((song) => songs.find((s) => s.id === song.id) ?? song)
+      .filter((song) => song.source !== 'upload' || songs.includes(song)),
+  }));
 
   const [newName, setNewName] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -35,7 +45,7 @@ export default function Playlists() {
 
   return (
     <div className={style.playlists}>
-      <h2>Playlists</h2>
+      <h2>Плейлисти</h2>
       <div className={style.create}>
         <input
           type='text'
@@ -90,7 +100,7 @@ export default function Playlists() {
                   >
                     {playlist.name}
                     <span className={style.count}>
-                      {playlist.songs.length} пісень
+                      {countSongs(playlist.songs.length)}
                     </span>
                   </span>
                   <div className={style.actions}>
@@ -130,7 +140,7 @@ export default function Playlists() {
                       <li
                         key={song.id}
                         className={`${style.song_item} ${song.id === selectedSong?.id ? style.active : ''}`}
-                        onClick={() => setSelectedSong(song)}
+                        onClick={() => setSelectedSong(song, playlist.songs)}
                       >
                         <img
                           src={song.cover}

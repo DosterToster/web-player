@@ -10,15 +10,45 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useSwipe } from '../../hooks/useSwipe.js';
 import style from './style.module.css';
 import { animate } from 'animejs';
+
+const formatTime = (seconds) => {
+  const total = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+};
+
+function ProgressBar({ timeStore, onSeek }) {
+  const { currentTime, duration } = useSyncExternalStore(
+    timeStore.subscribe,
+    timeStore.get
+  );
+
+  return (
+    <div className={style.progress_bar}>
+      <input
+        type='range'
+        aria-label='Позиція'
+        min={0}
+        max={duration}
+        step='any'
+        value={currentTime}
+        onChange={(e) => onSeek(parseFloat(e.target.value))}
+      />
+      <div className={style.times}>
+        <span>{formatTime(currentTime)}</span>
+        <span>-{formatTime(duration - currentTime)}</span>
+      </div>
+    </div>
+  );
+}
 
 export default function Player({
   songName,
   artistName,
   cover,
-  audioUrl,
   onNext,
   onPrev,
   liked,
@@ -28,18 +58,23 @@ export default function Player({
   onRepeat,
   onShuffle,
   isPlaying,
-  onPlayingChange,
+  onPlayPause,
+  volume,
+  onVolumeChange,
+  onToggleMute,
+  timeStore,
+  onSeek,
   onNavigate,
+  onSwipeDown,
+  sheetRef,
 }) {
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
   const [showMenu, setShowMenu] = useState(false);
-  const [volume, setVolume] = useState(() => {
-    return parseFloat(localStorage.getItem('volume') ?? '1');
-  });
-  const [prevVolume, setPrevVolume] = useState(1);
-  const audioRef = useRef(null);
   const coverRef = useRef(null);
+  const coverImgRef = useRef(null);
+  const swipe = useSwipe(
+    { left: onNext, right: onPrev, down: onSwipeDown },
+    { xRef: coverImgRef, yRef: sheetRef }
+  );
   const titleInnerRef = useRef(null);
   const titleRef = useRef(null);
   const playBtnRef = useRef(null);
@@ -110,41 +145,21 @@ export default function Player({
     };
   }, [showMenu]);
 
-  const togglePlayPause = () => {
-    if (isPlaying) {
-      audioRef.current.pause();
-    } else {
-      audioRef.current.play();
-    }
-  };
-
-  const handleVolumeChange = (e) => {
-    const val = parseFloat(e.target.value);
-    setVolume(val);
-    audioRef.current.volume = val;
-    localStorage.setItem('volume', val);
-  };
-
-  const toggleMute = () => {
-    if (volume > 0) {
-      setPrevVolume(volume);
-      setVolume(0);
-      audioRef.current.volume = 0;
-    } else {
-      setVolume(prevVolume);
-      audioRef.current.volume = prevVolume;
-    }
-  };
-
   const VolumeIcon = volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
 
   return (
     <div className={style.player}>
-      <div className={style.cover_wrap} ref={coverRef}>
-        <img src={cover} alt='Album cover' className={style.cover_img} />
+      <div className={style.cover_wrap} ref={coverRef} {...swipe}>
+        <img
+          ref={coverImgRef}
+          src={cover}
+          alt={`Обкладинка: ${songName}`}
+          draggable={false}
+          className={style.cover_img}
+        />
       </div>
 
-      <div className={style.meta}>
+      <div className={style.meta} {...swipe}>
         <div className={style.text}>
           <div className={style.title} ref={titleRef}>
             <span className={style.title_inner} ref={titleInnerRef}>
@@ -175,103 +190,78 @@ export default function Player({
             )}
           </div>
         </div>
-        <button onClick={onLike} className={style.like_btn}>
-          <Heart
-            size={22}
-            fill={liked ? 'orange' : 'none'}
-            color={liked ? 'orange' : 'white'}
-          />
+        <button
+          onClick={onLike}
+          className={`${style.like_btn} ${liked ? style.on : ''}`}
+          aria-label='Подобається'
+          aria-pressed={liked}
+        >
+          <Heart size={22} fill={liked ? 'currentColor' : 'none'} />
         </button>
       </div>
 
-      <div className={style.progress_bar}>
-        <input
-          type='range'
-          min={0}
-          max={duration}
-          value={currentTime}
-          onChange={(e) => {
-            audioRef.current.currentTime = e.target.value;
-            setCurrentTime(e.target.value);
-          }}
-        />
-        <div className={style.times}>
-          <span>
-            {Math.floor(currentTime / 60)}:
-            {String(Math.floor(currentTime % 60)).padStart(2, '0')}
-          </span>
-          <span>
-            -{Math.floor((duration - currentTime) / 60)}:
-            {String(Math.floor((duration - currentTime) % 60)).padStart(2, '0')}
-          </span>
-        </div>
-      </div>
+      <ProgressBar timeStore={timeStore} onSeek={onSeek} />
 
       <div className={style.controls}>
-        <button onClick={onShuffle} className={style.side_btn}>
-          <Shuffle size={20} color={shuffle ? 'orange' : 'white'} />
+        <button
+          onClick={onShuffle}
+          className={`${style.side_btn} ${shuffle ? style.on : ''}`}
+          aria-label='Перемішати'
+          aria-pressed={shuffle}
+        >
+          <Shuffle size={20} />
         </button>
-        <button onClick={onPrev} className={style.nav_btn}>
+        <button
+          onClick={onPrev}
+          aria-label='Попередня'
+          className={style.nav_btn}
+        >
           <SkipBack size={28} />
         </button>
         <button
           ref={playBtnRef}
-          onClick={togglePlayPause}
+          onClick={onPlayPause}
+          aria-label={isPlaying ? 'Пауза' : 'Грати'}
           className={style.play_btn}
         >
           {isPlaying ? <Pause size={28} /> : <Play size={28} />}
         </button>
-        <button onClick={onNext} className={style.nav_btn}>
+        <button
+          onClick={onNext}
+          aria-label='Наступна'
+          className={style.nav_btn}
+        >
           <SkipForward size={28} />
         </button>
-        <button onClick={onRepeat} className={style.side_btn}>
-          <Repeat size={20} color={repeat ? 'orange' : 'white'} />
+        <button
+          onClick={onRepeat}
+          className={`${style.side_btn} ${repeat ? style.on : ''}`}
+          aria-label='Повторювати'
+          aria-pressed={repeat}
+        >
+          <Repeat size={20} />
         </button>
       </div>
 
       <div className={style.volume}>
-        <button className={style.volume_btn} onClick={toggleMute}>
+        <button
+          className={style.volume_btn}
+          aria-label={volume === 0 ? 'Увімкнути звук' : 'Вимкнути звук'}
+          onClick={onToggleMute}
+        >
           <VolumeIcon size={16} />
         </button>
         <input
           type='range'
+          aria-label='Гучність'
           min={0}
           max={1}
           step={0.01}
           value={volume}
-          onChange={handleVolumeChange}
+          onChange={(e) => onVolumeChange(parseFloat(e.target.value))}
           className={style.volume_slider}
         />
       </div>
-
-      <audio
-        ref={audioRef}
-        src={audioUrl}
-        onPlay={() => onPlayingChange(true)}
-        onPause={() => onPlayingChange(false)}
-        onTimeUpdate={(e) => {
-          setCurrentTime(e.target.currentTime);
-          if (Math.floor(e.target.currentTime) % 5 === 0) {
-            localStorage.setItem('currentTime', e.target.currentTime);
-          }
-        }}
-        onLoadedMetadata={(e) => {
-          setDuration(e.target.duration);
-          const saved = parseFloat(localStorage.getItem('currentTime') ?? '0');
-          audioRef.current.currentTime = saved;
-          if (isPlaying) {
-            audioRef.current.play();
-          }
-        }}
-        onEnded={() => {
-          if (repeat) {
-            audioRef.current.currentTime = 0;
-            audioRef.current.play();
-          } else {
-            onNext();
-          }
-        }}
-      />
     </div>
   );
 }

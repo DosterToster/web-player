@@ -6,7 +6,7 @@ export default function Settings() {
 
   return (
     <div className={style.settings}>
-      <h2>Settings</h2>
+      <h2>Налаштування</h2>
       <div className={style.section}>
         <h3 className={style.section_title}>Зовнішній вигляд</h3>
         <div className={style.option}>

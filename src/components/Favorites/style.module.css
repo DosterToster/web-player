@@ -56,7 +56,7 @@
 
 .active {
   background-color: var(--bg-tertiary) !important;
-  border-color: orange !important;
+  border-color: var(--accent) !important;
 }
 
 .cover {
@@ -130,7 +130,7 @@
 }
 
 .active .title {
-  color: orange;
+  color: var(--accent);
 }
 
 .artist {

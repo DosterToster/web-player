@@ -1,5 +1,6 @@
 import { useOutletContext, useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { countSongs } from '../../utils/plural.js';
 import style from './style.module.css';
 
 export default function ArtistPage() {
@@ -8,9 +9,8 @@ export default function ArtistPage() {
     useOutletContext();
   const navigate = useNavigate();
 
-  const artistSongs = songs.filter(
-    (s) => s.artist === decodeURIComponent(artistName)
-  );
+  // useParams уже повертає розкодоване ім'я
+  const artistSongs = songs.filter((s) => s.artist === artistName);
 
   return (
     <div className={style.page}>
@@ -26,14 +26,14 @@ export default function ArtistPage() {
             className={style.avatar}
           />
         )}
-        <h2>{decodeURIComponent(artistName)}</h2>
-        <span className={style.count}>{artistSongs.length} пісень</span>
+        <h2>{artistName}</h2>
+        <span className={style.count}>{countSongs(artistSongs.length)}</span>
       </div>
       <ul className={style.list}>
         {artistSongs.map((song) => (
           <li
             key={song.id}
-            onClick={() => setSelectedSong(song)}
+            onClick={() => setSelectedSong(song, artistSongs)}
             className={song.id === selectedSong?.id ? style.active : ''}
           >
             <div className={style.cover}>

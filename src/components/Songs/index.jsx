@@ -19,7 +19,7 @@ export default function Songs() {
   return (
     <div className={style.songs}>
       <div className={style.top_row}>
-        <h2>Songs</h2>
+        <h2>Пісні</h2>
         <div className={style.search_box}>
           <input
             type='search'
@@ -32,9 +32,9 @@ export default function Songs() {
       </div>
       <div className={style.header}>
         <span />
-        <span>Title</span>
-        <span>Artist</span>
-        <span>Duration</span>
+        <span>Назва</span>
+        <span>Виконавець</span>
+        <span className={style.duration}>Час</span>
       </div>
       <ul className={style.list}>
         {filteredSongs.map((song) => (
@@ -61,6 +61,9 @@ export default function Songs() {
           </li>
         ))}
       </ul>
+      {filteredSongs.length === 0 && (
+        <p className={style.empty}>Нічого не знайдено</p>
+      )}
     </div>
   );
 }

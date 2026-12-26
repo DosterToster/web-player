@@ -8,22 +8,22 @@ export default function Favorites() {
 
   return (
     <div className={style.favorites}>
-      <h2>Favorites</h2>
+      <h2>Улюблені</h2>
       {favorites.length === 0 ? (
         <p className={style.empty}>Немає вподобаних пісень ❤️</p>
       ) : (
         <>
           <div className={style.header}>
             <span />
-            <span>Title</span>
-            <span>Artist</span>
-            <span>Duration</span>
+            <span>Назва</span>
+            <span>Виконавець</span>
+            <span className={style.duration}>Час</span>
           </div>
           <ul className={style.list}>
             {favorites.map((song) => (
               <li
                 key={song.id}
-                onClick={() => setSelectedSong(song)}
+                onClick={() => setSelectedSong(song, favorites)}
                 className={song.id === selectedSong?.id ? style.active : ''}
               >
                 <div className={style.cover}>

@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from 'react';
+import { decodePlaylist, encodePlaylist } from '../utils/playlistLink.js';
 
 export const PlaylistContext = createContext(null);
 
@@ -49,29 +50,53 @@ export function PlaylistProvider({ children }) {
     );
   };
 
-  const sharePlaylist = (playlist) => {
-    const encoded = btoa(
-      unescape(encodeURIComponent(JSON.stringify(playlist)))
+  const removeSongFromAllPlaylists = (songId) => {
+    savePlaylists(
+      playlists.map((p) => ({
+        ...p,
+        songs: p.songs.filter((s) => s.id !== songId),
+      }))
     );
+  };
+
+  const sharePlaylist = async (playlist) => {
+    // Завантажені файли є лише на цьому пристрої, поділитися ними не можна
+    const songs = playlist.songs.filter((s) => s.source !== 'upload');
+    const skipped = playlist.songs.length - songs.length;
+    const encoded = encodePlaylist({ ...playlist, songs });
     const url = `${window.location.origin}?playlist=${encoded}`;
-    navigator.clipboard.writeText(url);
-    alert('Посилання скопійовано!');
+    const note =
+      skipped > 0
+        ? ` Власних завантажених треків не додано: ${skipped}, вони є лише на цьому пристрої.`
+        : '';
+    try {
+      await navigator.clipboard.writeText(url);
+      alert(`Посилання скопійовано!${note}`);
+    } catch {
+      window.prompt(`Скопіюйте посилання.${note}`, url);
+    }
   };
 
   const importFromUrl = () => {
     const params = new URLSearchParams(window.location.search);
     const encoded = params.get('playlist');
     if (!encoded) return;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      window.location.pathname
+    );
     try {
-      const playlist = JSON.parse(decodeURIComponent(escape(atob(encoded))));
-      const exists = playlists.find((p) => p.id === playlist.id);
-      if (!exists) {
-        savePlaylists([...playlists, playlist]);
-        alert(`Плейлист "${playlist.name}" імпортовано!`);
+      const playlist = decodePlaylist(encoded);
+      if (playlists.some((p) => p.id === playlist.id)) {
+        alert(`Плейлист "${playlist.name}" уже є у вашій бібліотеці`);
+        return;
       }
-      window.history.replaceState({}, '', window.location.pathname);
-    } catch {
-      console.error('Невірний формат плейлиста');
+      savePlaylists([...playlists, playlist]);
+      alert(`Плейлист "${playlist.name}" імпортовано!`);
+    } catch (error) {
+      console.error('Невірний формат плейлиста', error);
+      alert('Не вдалося імпортувати плейлист: посилання пошкоджене');
     }
   };
 
@@ -84,6 +109,7 @@ export function PlaylistProvider({ children }) {
         renamePlaylist,
         addSongToPlaylist,
         removeSongFromPlaylist,
+        removeSongFromAllPlaylists,
         sharePlaylist,
         importFromUrl,
       }}

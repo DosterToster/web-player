@@ -14,6 +14,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 24px;
 }
@@ -25,6 +26,8 @@
 }
 
 .upload_btn {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -41,7 +44,7 @@
 
 .upload_btn:hover {
   background: var(--bg-tertiary);
-  border-color: orange;
+  border-color: var(--accent);
 }
 
 .upload_input {
@@ -59,4 +62,58 @@
 
 .info_box strong {
   color: var(--text);
+}
+
+.upload_btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.uploads {
+  margin-top: 24px;
+}
+
+.upload_item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.upload_info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.upload_title,
+.upload_artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload_title {
+  font-weight: 600;
+}
+
+.upload_artist {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.delete_btn {
+  display: flex;
+  padding: 8px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.delete_btn:hover {
+  color: var(--accent);
 }

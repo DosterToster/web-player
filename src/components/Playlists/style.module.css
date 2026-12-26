@@ -18,6 +18,7 @@
 
 .input {
   flex: 1;
+  min-width: 0;
   background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -29,7 +30,7 @@
 }
 
 .input:focus {
-  border-color: orange;
+  border-color: var(--accent);
 }
 
 .create_btn {
@@ -87,7 +88,7 @@
 }
 
 .playlist_name:hover {
-  color: orange;
+  color: var(--accent);
 }
 
 .count {
@@ -159,7 +160,7 @@
 }
 
 .active {
-  border-color: orange !important;
+  border-color: var(--accent) !important;
   background: var(--bg-tertiary) !important;
 }
 
